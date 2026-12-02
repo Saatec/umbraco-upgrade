@@ -1,6 +1,6 @@
-# state.json, schema version 1.1.0
+# state.json, schema version 1.2.0
 
-Readers accept the same major version. `state.ps1 migrate` upgrades older minors; 1.1.0 adds the optional `verification` section, so a 1.0.0 file only gets its version raised (gate 5 does this itself when it records its checklist). The machine-readable schema is `schemas/state.schema.json`.
+Readers accept the same major version. `state.ps1 migrate` upgrades older minors; 1.1.0 adds the optional `verification` section and 1.2.0 the optional `project.guideLocation`, so an older file only gets its version raised (gate 5 does this itself when it records its checklist, and `state.ps1 set` when it records the guide location). The machine-readable schema is `schemas/state.schema.json`.
 
 | Field | Meaning |
 |---|---|
@@ -8,7 +8,7 @@ Readers accept the same major version. `state.ps1 migrate` upgrades older minors
 | `plugin` | `name` (always `umbraco-upgrade`) and the plugin `version` that created the file |
 | `mode` | `upgrade` (start) or `plan` (plan only). `adopt-plan` turns `plan` into `upgrade` when start reuses a plan-only run; nothing turns it back. |
 | `createdAt`, `updatedAt` | UTC timestamps, ISO 8601 |
-| `project` | `root` (always `.`), `solution`, `webProject` (relative paths), `stateFolderPolicy`: `undecided`, `commit`, `exclude-local`, `gitignore` |
+| `project` | `root` (always `.`), `solution`, `webProject` (relative paths), `stateFolderPolicy`: `undecided`, `commit`, `exclude-local`, `gitignore`; optional `guideLocation` (1.2.0): `undecided`, `project-root` (`UPGRADE-GUIDE.md`, never committed by the plugin), `state-folder` (`.umbraco-upgrade/guide.md`). Missing means undecided. |
 | `source` | `umbraco` (version or null), `major`, `generation`, `dotnet` (target frameworks), `database` (`engine`: unknown, sqlserver, localdb, sqlce, sqlite, other; `localCopyDeclared`; `target`: unknown, local, non-local), `evidence` (relative paths), `confidence`: none, low, medium, high, conflict, confirmed-by-user; `verified` |
 | `target` | `requested` (from the command), `resolved` (exact version, later), `dotnet`, `lts` and `supportEnds` (each `value`, `source`, `verified`), `verified` |
 | `path` | `selection`: pending or selected; `strategy`: pending, in-place, staged, rebuild-with-database-migration, new-install-with-content-transfer; `steps` (`S1`...), `alternatives` (strategy and reason rejected), `decision` (`D-xxx`) |

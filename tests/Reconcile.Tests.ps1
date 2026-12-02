@@ -29,6 +29,7 @@ BeforeAll {
         $ev = Invoke-PluginScript -Script 'scripts/Write-Evidence.ps1' -Arguments @('-ProjectRoot', $d, '-Folder', 'P1', '-Name', 'build-note.md', '-Text', 'Build evidence for the test.')
         if ($ev.ExitCode -ne 0) { throw "evidence: $($ev.StdOut)" }
         [void](Set-AcceptanceCriterion -ProjectRoot $d -PhaseId P1 -CriterionId 'P1-AC1' -Status met -Evidence @('evidence/P1/build-note.md'))
+        [void](Write-TestPhaseSummary -ProjectRoot $d -PhaseId P1)
         $cp = Invoke-PluginScript -Script 'scripts/New-Checkpoint.ps1' -Arguments @('-ProjectRoot', $d, '-PhaseId', 'P1')
         if ($cp.ExitCode -ne 0) { throw "checkpoint: $($cp.StdOut)" }
         [void](Set-PhaseStatus -ProjectRoot $d -PhaseId P1 -Status done)

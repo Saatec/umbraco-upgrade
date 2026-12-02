@@ -33,7 +33,7 @@ Describe 'Repository files' -Tag 'fixture-based' {
             $text | Should -Match '(?m)^argument-hint: <target-version> \[project-path\]\r?$'
             $text | Should -Match '(?m)^arguments: \[target, path\]\r?$'
         }
-        foreach ($name in @('resume', 'verify', 'report', 'feedback')) {
+        foreach ($name in @('resume', 'verify', 'report', 'guide', 'feedback')) {
             $text = Get-Content -Raw (Join-Path $script:root "skills/$name/SKILL.md")
             $text | Should -Match '(?m)^disable-model-invocation: true\r?$'
             $text | Should -Match '(?m)^argument-hint: \[project-path\]\r?$'
@@ -41,7 +41,7 @@ Describe 'Repository files' -Tag 'fixture-based' {
             $text | Should -Match ([regex]::Escape("Resolve-UpgradeArguments.ps1`" -Command $name -Path"))
         }
         # Windows PowerShell 5.1 drops an empty native argument, so -Path "" reaches the script without a value.
-        foreach ($name in @('start', 'plan', 'resume', 'verify', 'report', 'feedback')) {
+        foreach ($name in @('start', 'plan', 'resume', 'verify', 'report', 'guide', 'feedback')) {
             Get-Content -Raw (Join-Path $script:root "skills/$name/SKILL.md") | Should -Match 'If no project path was given, leave out `-Path`' -Because $name
         }
     }
@@ -63,7 +63,7 @@ Describe 'Repository files' -Tag 'fixture-based' {
         foreach ($dir in (Get-ChildItem -LiteralPath (Join-Path $script:root 'skills') -Directory)) {
             $text = Get-Content -Raw (Join-Path $dir.FullName 'SKILL.md')
             ($text -split "`n").Count | Should -BeLessThan 500
-            if ($dir.Name -notin @('start', 'plan', 'resume', 'verify', 'report', 'feedback', 'update-knowledge')) { $text | Should -Match '(?m)^user-invocable: false\r?$' }
+            if ($dir.Name -notin @('start', 'plan', 'resume', 'verify', 'report', 'guide', 'feedback', 'update-knowledge')) { $text | Should -Match '(?m)^user-invocable: false\r?$' }
         }
     }
     It 'every script a skill or an agent references exists' {

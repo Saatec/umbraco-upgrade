@@ -7,14 +7,14 @@
   Each failure has a stable code and a specific message. No state is written.
   start and plan take a target and a path, and refuse a project that already has upgrade state. The one exception:
   start accepts the state of a plan-only run for the same target (stateMode "plan"), which it adopts. resume, verify,
-  report, and feedback take only a path and need the state; for them a project the version detection does not
+  report, guide, and feedback take only a path and need the state; for them a project the version detection does not
   recognize is a warning, because resume reconciliation reports what changed.
 #>
 [CmdletBinding()]
 param(
     [string]$Target = '',
     [string]$Path = '',
-    [ValidateSet('start', 'plan', 'resume', 'verify', 'report', 'feedback')][string]$Command = 'start'
+    [ValidateSet('start', 'plan', 'resume', 'verify', 'report', 'guide', 'feedback')][string]$Command = 'start'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,7 +23,7 @@ Import-Module (Join-Path $PSScriptRoot 'lib/Compat.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'lib/Discovery.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'lib/State.psm1') -DisableNameChecking
 
-$stateCommand = ($Command -in @('resume', 'verify', 'report', 'feedback'))
+$stateCommand = ($Command -in @('resume', 'verify', 'report', 'guide', 'feedback'))
 $usage = $(if ($stateCommand) { "Usage: /umbraco-upgrade:$Command [project-path]. Example: /umbraco-upgrade:$Command C:\src\MySite" } else { "Usage: /umbraco-upgrade:$Command <target-version> [project-path]. Example: /umbraco-upgrade:$Command 17 C:\src\MySite" })
 $result = [ordered]@{ ok = $false; command = $Command; usage = $usage; target = $null; projectRoot = $null; detected = $null; stateExists = $false; stateMode = $null; planRun = $null; errors = @(); warnings = @() }
 $errors = New-Object System.Collections.ArrayList

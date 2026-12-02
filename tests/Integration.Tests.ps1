@@ -224,6 +224,7 @@ Describe 'Resume and plan commands under claude -p --plugin-dir (E4, E10)' -Tag 
                 else { Add-Content -LiteralPath (Join-Path $d 'Program.cs') -Value '// ported controllers' }
                 $ev = Write-RedactedEvidence -ProjectRoot $d -Folder $p -Name "$p-AC1.md" -Content "Evidence for $p."
                 [void](Set-AcceptanceCriterion -ProjectRoot $d -PhaseId $p -CriterionId "$p-AC1" -Status met -Evidence @($ev.path))
+                [void](Write-TestPhaseSummary -ProjectRoot $d -PhaseId $p)
                 $cp = Invoke-PluginScript -Script 'scripts/New-Checkpoint.ps1' -Arguments @('-ProjectRoot', $d, '-PhaseId', $p)
                 $cp.ExitCode | Should -Be 0 -Because $cp.StdOut
                 $commits[$p] = $cp.Json.commit

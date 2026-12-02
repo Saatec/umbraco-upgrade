@@ -51,7 +51,8 @@ Commands are skills with `disable-model-invocation: true`, an `argument-hint`, a
 | `plan` | `upgrade-workflow` in plan mode |
 | `resume` | `upgrade-state` (reconciliation), then `upgrade-workflow` at the recorded position |
 | `verify` | `verification` |
-| `report` | `reporting` |
+| `report` | `reporting` (its "Report" section) |
+| `guide` | `reporting` (its "Upgrade guide" section) |
 | `feedback` | runs `Compare-UpgradeOutcome.ps1`, reviews the differences with the user, writes `feedback.md`, and checks it with `Test-FeedbackDraft.ps1` (instructions inline, like `update-knowledge`) |
 | `update-knowledge` | runs `Update-Knowledge.ps1`, then `doc-retrieval` for review items |
 
@@ -68,7 +69,7 @@ Shared skills (`user-invocable: false`, short descriptions so the always-on list
 | `upgrade-planning` | Gate 4 and the plan templates |
 | `migrate-*` (6) and `deployment-rehearsal` | One per migration area; each owns the handling of its patterns |
 | `verification` | Gate 5 and the interim check |
-| `reporting` | `report.md` |
+| `reporting` | `report.md` and the upgrade guide (`UPGRADE-GUIDE.md` or `.umbraco-upgrade/guide.md`) |
 
 Skill bodies refer to `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}`, and `${CLAUDE_SESSION_ID}`, which Claude Code substitutes in the text. These variables are not in the environment of Bash or PowerShell tool commands, so skills pass `-DataDir "${CLAUDE_PLUGIN_DATA}"` and similar arguments explicitly.
 
@@ -76,7 +77,7 @@ Skill bodies refer to `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}`, and `${C
 
 ```text
 gate 1 discovery -> gate 2 version and path -> gate 3 safety (upgrade mode) -> gate 4 plan approval
-  -> [stop: approval] -> phases P1..Pn (upgrade mode) -> gate 5 final verification and report
+  -> [stop: approval] -> phases P1..Pn (upgrade mode) -> gate 5 final verification and report -> upgrade guide
 ```
 
 - Gates are never skipped, merged, or reordered. `state.ps1 gate` refuses a gate whose predecessors have not passed, and each gate has pass conditions in `State.psm1` (for example gate 2 needs a resolved target, its LTS value and .NET version, and a selected path with its decision id).
@@ -87,7 +88,7 @@ gate 1 discovery -> gate 2 version and path -> gate 3 safety (upgrade mode) -> g
 
 ## State
 
-`.umbraco-upgrade/state.json`, schema `schemas/state.schema.json` (version 1.1.0; readers accept the same major, `state.ps1 migrate` raises older minors). Only `scripts/state.ps1` writes it; the guard blocks Write and Edit on it.
+`.umbraco-upgrade/state.json`, schema `schemas/state.schema.json` (version 1.2.0; readers accept the same major, `state.ps1 migrate` raises older minors; 1.2.0 adds the optional `project.guideLocation`, and `state.ps1 set` raises an older file when it records it). Only `scripts/state.ps1` writes it; the guard blocks Write and Edit on it.
 
 - Sections: plugin, mode, project (including the folder policy), source, target, path, gitBaseline (base commit and the status at start), gates, phases (with criteria, checkpoint commits, failures), approvals, decisions, unresolved items, knowledge (which knowledge files were used), verification (gate 5 checklist and results), and an append-only history.
 - `State.psm1` validates every write against the schema with a JSON Schema subset in `lib/JsonSchema.psm1` (Windows PowerShell 5.1 has no `Test-Json`), plus cross-field rules, and refuses content that the redaction module would change.
@@ -112,8 +113,9 @@ gate 1 discovery -> gate 2 version and path -> gate 3 safety (upgrade mode) -> g
 ## Execution, verification, and resume
 
 - `lib/Execution.psm1` holds the common refusal: the plan approved and unchanged, gate 3 passed, the upgrade branch checked out, the phase in progress (or gate 5 in progress for `-PhaseId final`). `Test-Build.ps1`, `Copy-ConfigValue.ps1`, `Invoke-DatabaseSnapshot.ps1`, and `New-Checkpoint.ps1` use it.
-- `New-Checkpoint.ps1` enforces the no-removal rule at every checkpoint: deleted files need a `remove-custom-feature` approval that names them; stubs and secrets are refused; commented-out code and compile exclusions are warnings.
+- `New-Checkpoint.ps1` enforces the no-removal rule at every checkpoint: deleted files need a `remove-custom-feature` approval that names them; stubs and secrets are refused; commented-out code and compile exclusions are warnings. It also refuses a phase without its summary, `evidence/<P>/<p>-summary.md`, written from `skills/upgrade-planning/templates/phase-summary.md` (changes with before, after, and decision id; settings and commands, each with its stage: code, database, or after-migration; follow-ups). `lib/PhaseSummary.psm1` parses and checks it.
 - Gate 5: `Get-VerificationPlan.ps1` composes the checklist from discovery and the package check; `Invoke-Verification.ps1` records automated results from evidence (only it can record an automated check as verified); manual checks are recorded only with the user's words and an evidence file; `New-Report.ps1` writes the report, linking evidence and redacting text.
+- Upgrade guide: `New-Guide.ps1` (`lib/Guide.psm1`) assembles the guide from `skills/upgrade-planning/templates/guide.md`, the phase summaries, state, `decisions.md`, the gate 4 package check, the checkpoint commits (package references and project-file lines at the base commit and the last checkpoint, `git diff --numstat` per checkpoint), and the CS0618 warnings of the final build log. It adds no step of its own, marks what is deferred or not verified, redacts each value and the whole text, and lists done phases without a valid summary in `missingEvidence`. It refuses in plan mode, before gate 3, while `project.guideLocation` is undecided, and over an `UPGRADE-GUIDE.md` it did not write. The verification skill runs it after gate 5 passes; `/umbraco-upgrade:guide` runs it at any time. A root `UPGRADE-GUIDE.md` is never committed by the plugin: `New-Checkpoint.ps1` leaves it unstaged, and the reality check and the feedback comparison ignore it.
 - `Test-StateReality.ps1` (`lib/Reconcile.psm1`) compares state with reality and returns the position, mismatches, warnings, and per-check options. It never changes anything. The resume flow reports mismatches and asks; the user's decisions are recorded before any state change.
 
 ## Feedback

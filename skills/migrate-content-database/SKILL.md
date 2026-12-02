@@ -51,7 +51,7 @@ Every conversion that changes data needs `db-migration-local`, runs on the local
 
 ## 4. Build, evidence, criteria
 
-Code changes of the phase build with `Test-Build.ps1`. Record each criterion with its evidence and hand back to the phase loop for the checkpoint.
+Code changes of the phase build with `Test-Build.ps1`. Record each criterion with its evidence and hand back to the phase loop for the summary and the checkpoint. In the phase summary, mark the first-start settings (for example the unattended upgrade setting), the migration run, and the log lines to expect with stage `database`, and the steps after the migration (block label rewrites, model regeneration, uSync import or export) with stage `after-migration`. Each conversion that dropped or changed data is a `(database)` row under Changes. Values that differ per environment are placeholders.
 
 ## Never
 

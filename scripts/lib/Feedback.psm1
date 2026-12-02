@@ -135,11 +135,13 @@ function Get-UpgradeComparison {
     $genRx = New-GlobRegex @($volume + $script:GeneratedGlobs)
     $fwRx = New-GlobRegex $script:FrameworkGlobs
 
-    # Changed files, sorted.
+    # Changed files, sorted. The upgrade guide New-Guide.ps1 writes to the project root is the plugin's own output.
     $items = New-Object System.Collections.ArrayList
     $changedKeys = @{}; $changedFolders = @{}
+    $guide = Get-GuideRelativePath $state
     foreach ($e in (Get-ChangedFilesSinceBase -Root $Root -BaseCommit $base)) {
         $path = [string]$e['path']
+        if ($guide -and $path -ieq $guide) { continue }
         $match = $(if ($e['oldPath']) { [string]$e['oldPath'] } else { $path })
         $pats = @()
         if ($genRx.IsMatch($path) -or $genRx.IsMatch($match)) { $cat = 'generated' }

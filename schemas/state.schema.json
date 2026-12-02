@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Saatec/umbraco-upgrade/schemas/state.schema.json",
   "title": "umbraco-upgrade state",
-  "description": "Machine-readable state of one upgrade, stored at .umbraco-upgrade/state.json in the target project. Schema version 1.1.0 (1.1.0 adds the optional verification section of gate 5; a 1.0.0 file is valid as it is). Readers accept the same major version. The state module (scripts/lib/State.psm1) validates against this file using a subset of JSON Schema: type, properties, required, additionalProperties, items, enum, const, pattern, minLength, format date-time, and local $ref.",
+  "description": "Machine-readable state of one upgrade, stored at .umbraco-upgrade/state.json in the target project. Schema version 1.2.0 (1.1.0 adds the optional verification section of gate 5; 1.2.0 adds the optional project.guideLocation; older files are valid as they are). Readers accept the same major version. The state module (scripts/lib/State.psm1) validates against this file using a subset of JSON Schema: type, properties, required, additionalProperties, items, enum, const, pattern, minLength, format date-time, and local $ref.",
   "type": "object",
   "required": ["schemaVersion", "plugin", "mode", "createdAt", "updatedAt", "project", "source", "target", "path", "gitBaseline", "gates", "phases", "approvals", "decisions", "unresolved", "knowledge", "history"],
   "additionalProperties": false,
@@ -28,7 +28,8 @@
         "root": { "type": "string", "minLength": 1 },
         "solution": { "type": ["string", "null"] },
         "webProject": { "type": ["string", "null"] },
-        "stateFolderPolicy": { "enum": ["undecided", "commit", "exclude-local", "gitignore"] }
+        "stateFolderPolicy": { "enum": ["undecided", "commit", "exclude-local", "gitignore"] },
+        "guideLocation": { "enum": ["undecided", "project-root", "state-folder"] }
       }
     },
     "source": {

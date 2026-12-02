@@ -40,7 +40,7 @@ Expect: gates 1 to 3 (the plugin stops if you have uncommitted changes; it creat
 approve
 ```
 
-The plugin then works phase by phase on the upgrade branch, with a checkpoint commit per phase, and ends with gate 5: automated checks, an independent review, a manual checklist for you, and `report.md`.
+The plugin then works phase by phase on the upgrade branch, with a checkpoint commit per phase, and ends with gate 5: automated checks, an independent review, a manual checklist for you, `report.md`, and the upgrade guide.
 
 To change the plan instead, describe what you want (for example "split the package updates into their own phase"); the plugin rewrites the plan and asks again. Reply `reject` to stop.
 
@@ -128,6 +128,14 @@ V-09 not verified: the payment sandbox is not reachable from this machine.
 ```
 
 The report separates what was verified automatically, what you verified manually, and what was not verified, with reasons, risks, and next steps.
+
+## Write the upgrade guide
+
+```
+/umbraco-upgrade:guide
+```
+
+The guide lists the steps of this upgrade in order, so a colleague can repeat them on another copy or in another environment: before you start, packages, code changes per phase, the database step, after the migration, a checklist per environment, follow-ups for the next major, and rollback. The first time, the plugin asks where to write it: `UPGRADE-GUIDE.md` in the project root (the default, never committed by the plugin) or `.umbraco-upgrade/guide.md`. Gate 5 writes it for you after it passes; run the command again at any time to rewrite it. In the middle of an upgrade it covers the phases done so far.
 
 ## Tell the maintainer what the plugin got wrong
 

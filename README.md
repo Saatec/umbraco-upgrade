@@ -9,9 +9,9 @@
 
 A Claude Code plugin that plans and runs Umbraco CMS major-version upgrades: from legacy Umbraco 7 and 8, through 9 to 13, to current versions such as 17 and 18, and later LTS releases once their facts are verified.
 
-It discovers the project, selects an upgrade path from versioned knowledge and live official documentation, writes a phased plan and stops for your approval, executes the plan on a dedicated branch with a checkpoint commit per phase, verifies the result, and writes a report that separates what was verified automatically, what you verified manually, and what was not verified.
+It discovers the project, selects an upgrade path from versioned knowledge and live official documentation, writes a phased plan and stops for your approval, executes the plan on a dedicated branch with a checkpoint commit per phase, verifies the result, and writes a report that separates what was verified automatically, what you verified manually, and what was not verified. It also writes an upgrade guide: the steps of this upgrade in order, so you can repeat them on another copy or in another environment.
 
-Status: version 0.3.0. Tested on Windows only (see [Tested platforms](#tested-platforms)). Provided without warranty (see [License and no warranty](#license-and-no-warranty)).
+Status: version 0.4.0. Tested on Windows only (see [Tested platforms](#tested-platforms)). Provided without warranty (see [License and no warranty](#license-and-no-warranty)).
 
 ## Quick start
 
@@ -138,7 +138,7 @@ A plugin loaded this way has the id `umbraco-upgrade@inline` and its own data di
 
 The hook file that `Install-HostHooks.ps1` writes is added to `.git/info/exclude`, so it is never committed. It calls the hook scripts by their absolute path, so the plugin runs the script again after a plugin update. If the hook file is already tracked in git, the script changes nothing and asks you to add the hooks yourself.
 
-**Starting a command.** The commands are the skills `start`, `plan`, `resume`, `verify`, `report`, `feedback`, and `update-knowledge`. Start them the way your tool starts skills, for example `/umbraco-upgrade:plan 17` in the Copilot CLI.
+**Starting a command.** The commands are the skills `start`, `plan`, `resume`, `verify`, `report`, `guide`, `feedback`, and `update-knowledge`. Start them the way your tool starts skills, for example `/umbraco-upgrade:plan 17` in the Copilot CLI.
 
 **Differences from Claude Code**
 
@@ -175,6 +175,7 @@ Every command validates its arguments first (target format `<major>[.<minor>[.<p
 | `/umbraco-upgrade:resume [project-path]` | Continues an interrupted upgrade. First compares the recorded state with the repository and the files (branch, HEAD, checkpoint commits, uncommitted changes, plan hash, cited files, CMS version, declared database copy). | On any mismatch: it reports what differs and asks. It never repairs or repeats a phase on its own. |
 | `/umbraco-upgrade:verify [project-path]` | After the last phase: gate 5 final verification (automated checks, an independent review, a manual checklist for you). During an upgrade: an interim check that records nothing. | After the report, or while waiting for your answers to the manual checks. |
 | `/umbraco-upgrade:report [project-path]` | Writes or rewrites `.umbraco-upgrade/report.md` from the state, the evidence, and the decisions, at any point. | After writing the report. |
+| `/umbraco-upgrade:guide [project-path]` | Writes or rewrites the upgrade guide: the steps of this upgrade in order, so a colleague can repeat them on another copy or environment (before you start, packages, code changes per phase, the database step, after the migration, a checklist per environment, follow-ups for the next major, rollback). Built only from the state, the phase summaries, the evidence, and the decisions, with secrets left out. The first time, it asks where to write it: `UPGRADE-GUIDE.md` in the project root (the default; the plugin never commits it) or `.umbraco-upgrade/guide.md`. During an upgrade it covers the phases done so far and says so at the top. | After writing the guide. |
 | `/umbraco-upgrade:feedback [project-path]` | After an upgrade: compares what the plugin planned with what really changed, asks you about each difference, and writes a draft GitHub issue to `.umbraco-upgrade/feedback.md` with client and project names removed. Works whether the plugin did the upgrade or you did it by hand after `plan`. It never posts anything. | After the draft is written. You read it and post it yourself. |
 | `/umbraco-upgrade:update-knowledge` | Refreshes version facts (releases, LTS labels, .NET requirements, docs spaces, support dates) from public sources into the plugin data directory, and writes a diff for the plugin maintainer. | After the refresh report. It never writes into a project or into the plugin's install directory. |
 
@@ -202,9 +203,9 @@ The workflow has a fixed skeleton of gates. They are never skipped, merged, or r
 3. **Safety setup** (start only): checks that the working tree has no uncommitted changes (if it has, it stops and asks; it never stashes, resets, or discards your changes), creates the upgrade branch, writes the backup, database snapshot, and rollback plan (`rollback.md`), and runs a guard self-test that proves the safety hooks block a harmless canary command on your machine. If the canary is not blocked, gate 3 fails and nothing is changed.
 4. **Plan approval**: checks package compatibility from NuGet metadata, composes the phases from what discovery found and the selected path, and writes `plan.md` with acceptance criteria per phase, `compatibility.md`, and `risks.md`. Then it **stops and waits for your approval**.
 
-**Plan execution** (after approval): the phases run in plan order. A simple project gets few phases; a heavily customized one gets more. Typical areas are the application framework and packages, custom code and changed Umbraco APIs, content and database, third-party packages and backoffice extensions, configuration, authentication and integrations, build and tests, functional verification, and a deployment rehearsal (which never deploys). A phase is done only when each of its acceptance criteria is met with recorded evidence (or waived in your words) and a checkpoint commit is recorded. Custom functionality is never removed, stubbed, or disabled to make the project compile: what cannot be migrated directly becomes an unresolved item with a proposal (port, replace, or redesign) and a question to you.
+**Plan execution** (after approval): the phases run in plan order. A simple project gets few phases; a heavily customized one gets more. Typical areas are the application framework and packages, custom code and changed Umbraco APIs, content and database, third-party packages and backoffice extensions, configuration, authentication and integrations, build and tests, functional verification, and a deployment rehearsal (which never deploys). A phase is done only when each of its acceptance criteria is met with recorded evidence (or waived in your words) and a checkpoint commit is recorded. Before the checkpoint, each phase writes a short summary (`evidence/<phase>/<phase>-summary.md`): what changed, before and after, the settings and commands it used, and its follow-ups. The upgrade guide is built from these summaries. Custom functionality is never removed, stubbed, or disabled to make the project compile: what cannot be migrated directly becomes an unresolved item with a proposal (port, replace, or redesign) and a question to you.
 
-5. **Final verification and report**: reconciles state with the repository, composes a checklist from what discovery found (build and packages, database and content, content model, backoffice and its extensions, authentication, integrations and scheduled jobs, frontend, logs, deployment and rollback), runs the automated checks, asks an independent verifier subagent to check the evidence without seeing the implementation conversation, gives you the manual checks, and writes `report.md`. A build alone never counts as verification. Gate 5 passes only when no check is open or failed.
+5. **Final verification and report**: reconciles state with the repository, composes a checklist from what discovery found (build and packages, database and content, content model, backoffice and its extensions, authentication, integrations and scheduled jobs, frontend, logs, deployment and rollback), runs the automated checks, asks an independent verifier subagent to check the evidence without seeing the implementation conversation, gives you the manual checks, and writes `report.md`. A build alone never counts as verification. Gate 5 passes only when no check is open or failed. After the pass it writes the upgrade guide and tells you where it is.
 
 ## Approvals
 
@@ -325,7 +326,7 @@ All scripts are PowerShell, written for Windows PowerShell 5.1 and PowerShell 7,
 | `Test-Build.ps1` | Runs `dotnet build` (and `dotnet test`, and view precompilation when asked) and keeps redacted output as evidence. |
 | `Copy-ConfigValue.ps1` | Copies or moves one configuration value between files, or into user secrets (approval needed), without printing it. |
 | `Invoke-DatabaseSnapshot.ps1` | Snapshots the declared local database copy (file copy, or a copy-only backup) to a folder outside the project; needs the `db-snapshot-local` approval. |
-| `New-Checkpoint.ps1` | Ends a phase with a checkpoint commit. Refuses deleted files without a `remove-custom-feature` approval, stubs, and secrets; warns about commented-out code and excluded files. |
+| `New-Checkpoint.ps1` | Ends a phase with a checkpoint commit. Refuses a phase without its summary, deleted files without a `remove-custom-feature` approval, stubs, and secrets; warns about commented-out code and excluded files. |
 | `Write-Evidence.ps1` | Writes evidence under `evidence/<phase or gate>/` with secrets redacted. |
 
 **State, reconciliation, verification, and report**
@@ -337,6 +338,7 @@ All scripts are PowerShell, written for Windows PowerShell 5.1 and PowerShell 7,
 | `Get-VerificationPlan.ps1` | Composes the gate 5 checklist and the manual checklist from what discovery and the package check found. |
 | `Invoke-Verification.ps1` | Runs the automated gate 5 checks (build and tests evidence, CMS version, package ranges, phase criteria, checkpoints, no removed functionality, no secrets, unresolved items) and records their results; `-Interim` checks an upgrade in progress without recording anything. |
 | `New-Report.ps1` | Writes `report.md` from state, evidence, and decisions; links evidence without copying it. |
+| `New-Guide.ps1` | Writes the upgrade guide (`UPGRADE-GUIDE.md` or `.umbraco-upgrade/guide.md`) from state, the phase summaries, `decisions.md`, the package check, the checkpoint commits, and the build logs, with the text redacted. Lists each done phase without a valid summary in `missingEvidence`. |
 
 **Feedback (read-only on the project)**
 
@@ -345,7 +347,7 @@ All scripts are PowerShell, written for Windows PowerShell 5.1 and PowerShell 7,
 | `Compare-UpgradeOutcome.ps1` | Compares the base commit with the files as they are now and sorts each changed file against discovery and the plan (planned, found but not planned, expected, flagged, added, not found, generated); reports planned patterns whose files did not change and package outcomes against the gate 4 package check. Writes `evidence/feedback/comparison.json`. `-ShowDiff <file>` prints the redacted diff of one file. |
 | `Test-FeedbackDraft.ps1` | Checks the feedback draft for names derived from the project (solution, project, and assembly names, folders, git remotes and authors, custom `App_Plugins` folders, private packages), email addresses, hosts, local paths, and secrets. |
 
-Libraries live in `scripts/lib/` (state, schema validation, Git, HTTP with the host allowlist, docs, NuGet, knowledge, discovery, redaction, connection-string locality, path selection, planning, execution, reconciliation, verification, report, feedback).
+Libraries live in `scripts/lib/` (state, schema validation, Git, HTTP with the host allowlist, docs, NuGet, knowledge, discovery, redaction, connection-string locality, path selection, planning, execution, reconciliation, verification, report, phase summary, guide, feedback).
 
 ## Network access
 
@@ -378,7 +380,7 @@ Secrets are never printed, logged, or written by the plugin: discovery and evide
 
 ## What the plugin writes into your project
 
-Everything the plugin records lives in the project under `.umbraco-upgrade/`. On the first run it explains this folder and asks whether you want to commit it, exclude it locally (`.git/info/exclude`), or add it to `.gitignore`.
+Everything the plugin records lives in the project under `.umbraco-upgrade/`. The one exception is the upgrade guide, if you choose `UPGRADE-GUIDE.md` in the project root for it. On the first run it explains this folder and asks whether you want to commit it, exclude it locally (`.git/info/exclude`), or add it to `.gitignore`.
 
 | Path | Contents |
 |---|---|
@@ -391,8 +393,9 @@ Everything the plugin records lives in the project under `.umbraco-upgrade/`. On
 | `decisions.md` | Each decision with its sources (URL, the version it applies to, date) |
 | `rollback.md` | Backup, database snapshot, and rollback plan (gate 3) |
 | `report.md` | The report: verified automatically, verified manually, not verified, decisions, unresolved items, follow-ups |
+| `guide.md` | Only when you chose this place for the upgrade guide. The default place is `UPGRADE-GUIDE.md` in the project root, which the plugin writes but never commits: commit it yourself when you merge the upgrade. |
 | `feedback.md` | Only after `/umbraco-upgrade:feedback`: a draft issue for the plugin maintainer, with project and client names removed |
-| `evidence/<gate or phase>/` | Outputs of checks and builds, redacted |
+| `evidence/<gate or phase>/` | Outputs of checks and builds, redacted. Each phase folder also holds the phase summary (`<phase>-summary.md`) that the guide is built from. |
 | `tmp/` | Short-lived files that scripts read and remove |
 
 In upgrade mode the plugin also creates the upgrade branch (`umbraco-upgrade/<source major>-to-<target>`) at gate 3, changes project files on that branch only after you approve the plan, and ends each phase with a checkpoint commit. In plan mode it changes nothing outside `.umbraco-upgrade/` and creates no branch; a later `start` with the same target reuses that folder. In GitHub Copilot and OpenAI Codex it also writes one hook file, excluded from git (see [Other AI tools](#other-ai-tools-github-copilot-openai-codex-cursor)).

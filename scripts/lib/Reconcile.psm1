@@ -191,9 +191,12 @@ function Test-GitReality {
             }
         }
     }
-    # Uncommitted changes outside .umbraco-upgrade/.
+    # Uncommitted changes outside .umbraco-upgrade/ (the upgrade guide New-Guide.ps1 writes to the project root is
+    # the plugin's own output, like the state folder).
     $all = Get-GitStatusEntries -Root $Root -Prefix $repo.prefix
-    $entries = @($all | Where-Object { -not $_.inStateFolder })
+    $guide = Get-GuideRelativePath $State
+    $guidePath = $(if ($guide -and $guide -notmatch '^\.umbraco-upgrade/') { $repo.prefix + $guide } else { $null })
+    $entries = @($all | Where-Object { -not $_.inStateFolder -and -not ($guidePath -and $_.path -ieq $guidePath) })
     if ($entries.Count -gt 0) {
         $paths = @($entries | Select-Object -First 20 | ForEach-Object { "$($_.code.Trim()) $($_.path)" })
         if ($inProgress) { [void]$checks.Add((New-RealityCheck 'git.working-tree' 'git' 'warning' 'clean or the open phase''s changes' "$($entries.Count) uncommitted change(s)" "Uncommitted changes while phase $inProgress is open; they are probably that phase's unfinished work: $($paths -join '; ')" @("Tell the plugin whether these changes are phase $inProgress's work.", 'Never discard them to make state agree; the plugin will not.'))) }

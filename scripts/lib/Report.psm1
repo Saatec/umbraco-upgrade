@@ -278,4 +278,4 @@ function New-UpgradeReport {
     return [ordered]@{ text = $safe; redacted = ($safe -ne $text); status = $status; counts = $counts }
 }
 
-Export-ModuleMember -Function New-UpgradeReport, Get-DecisionEntries, Get-ReportStatus, Get-ReportTemplatePath
+Export-ModuleMember -Function New-UpgradeReport, Get-DecisionEntries, Get-ReportStatus, Get-ReportTemplatePath, Get-TemplateSections, Get-ShortCommit

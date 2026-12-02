@@ -4,6 +4,22 @@ All notable changes to this plugin are listed here. The format follows [Keep a C
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
+### Added
+
+- `/umbraco-upgrade:guide [project-path]` writes an upgrade guide: the steps of this upgrade in order, so a colleague can repeat them on another copy or in another environment. Sections: before you start (SDK, local database copy, a `COPY_ONLY` backup command with placeholders, the upgrade branch), framework and packages (old and new versions, replacements, added direct references, project-file changes), code changes in phase order (before and after in general form, files, decision ids), the database step (snapshot, first-start settings, commands, log lines to expect, data changes), after the migration, a checklist per environment (deferred phases first), follow-ups for the next major (CS0618 warnings of the final build, grouped by API), and rollback.
+- `scripts/New-Guide.ps1` (`lib/Guide.psm1`) assembles the guide from state, the phase summaries, `decisions.md`, the gate 4 package check, the checkpoint commits, and the build logs. It adds no step of its own, marks deferred and not verified steps, and redacts the text: a value that looks like a secret shows as `(redacted)`. It prints `{ ok, file, sections, missingEvidence, ... }`.
+- Gate 5 writes the guide after it passes and tells you where it is. In the middle of an upgrade the command covers the phases done so far and says so at the top.
+- The first time, the plugin asks where to write the guide: `UPGRADE-GUIDE.md` in the project root (the default) or `.umbraco-upgrade/guide.md`. The answer is kept in state. The plugin never commits `UPGRADE-GUIDE.md`, and never overwrites one it did not write.
+- Phase summaries: each phase writes `evidence/<P>/<p>-summary.md` from `skills/upgrade-planning/templates/phase-summary.md` before its checkpoint (changes with before, after, and decision id; settings and commands, each marked code, database, or after-migration; follow-ups). The guide is built from them.
+- Eval case `guide-command` (E11).
+
+### Changed
+
+- `New-Checkpoint.ps1` refuses a phase without a valid summary. An upgrade already in progress needs a summary for each phase it still checkpoints. For phases done before 0.4.0, the guide lists the missing summaries in `missingEvidence`, and `/umbraco-upgrade:guide` offers to write them from the checkpoint commits and `decisions.md`.
+- State schema 1.2.0: optional `project.guideLocation`. `state.ps1 migrate`, and `state.ps1 set` when it records the location, raise older files.
+
 ## [0.3.0] - 2026-11-27
 
 ### Changed

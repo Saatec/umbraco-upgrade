@@ -15,7 +15,7 @@ The caller gives you the project root, the session id, and the plugin data direc
 - **Manual results come only from the user.** A manual check is `verified` only when the user confirms that check in this conversation; record their words. Never infer it from silence, from an earlier answer about something else, or from file contents.
 - **Local and test systems only.** The local database copy the user declared, test accounts, test or sandbox endpoints. Never a shared, staging, or production system. Starting the site is approval-tier (`db-migration-local`); the safety hook asks too.
 - **No fixes during gate 5.** A failed check is fixed through a follow-up phase (section 4), never by editing code here, and never by removing, stubbing, or disabling custom functionality.
-- **Never edit** `state.json`, files under `evidence/`, or `report.md` by hand.
+- **Never edit** `state.json`, files under `evidence/`, `report.md`, or the upgrade guide by hand.
 
 ## 1. Where the upgrade stands
 
@@ -25,10 +25,10 @@ Read `state.ps1 get -ProjectRoot "<root>"` and decide:
 
 | State | What to do |
 |---|---|
-| `mode` is `plan` | Nothing was executed, so there is nothing to verify. Say so, offer the plan-only report (`umbraco-upgrade:reporting`), and stop. |
+| `mode` is `plan` | Nothing was executed, so there is nothing to verify. Say so, offer the plan-only report (the "Report" section of `umbraco-upgrade:reporting`), and stop. |
 | Gate 4 is not `approved` | Nothing was executed yet. Say so and stop. |
 | A phase is not `done` or `deferred` | Interim check: section 2. |
-| Gate 5 is `passed` | The upgrade is verified. Offer to regenerate the report and stop. Verify again only when the user asks: then record `state.ps1 gate -Gate final -Status failed -Notes "<user's words>"` and continue at section 3. |
+| Gate 5 is `passed` | The upgrade is verified. Offer to regenerate the report and the upgrade guide (`umbraco-upgrade:reporting`) and stop. Verify again only when the user asks: then record `state.ps1 gate -Gate final -Status failed -Notes "<user's words>"` and continue at section 3. |
 | Otherwise | Gate 5: section 3. |
 
 ## 2. Interim check (an upgrade in progress)
@@ -46,14 +46,16 @@ Read `state.ps1 get -ProjectRoot "<root>"` and decide:
 4. **Build and tests.** `Test-Build.ps1 -ProjectRoot "<root>" -PhaseId final -Precompile -Test`. If it cannot run (for example no .NET SDK), record the build and test checks with `state.ps1 verify-check -CheckId <id> -Result not-verified -Note "<reason>"`. If the build or the tests fail, do not fix anything now: the next step records the failure.
 5. **Automated checks.** `Invoke-Verification.ps1 -ProjectRoot "<root>" -DataDir "<plugin data dir>"`. Read `recorded`, `pending`, and `summary`. Rerun it after the build if the build check was still pending.
 6. **Independent review.** Delegate to the `umbraco-upgrade:independent-verifier` agent with only the project root and the words "gate 5 (final)". Do not pass your own account of the upgrade. Wait for its report before you record anything else for gate 5: if it runs in the background, tell the user it is running, end your turn, and continue from here when its result arrives. Write the report to `.umbraco-upgrade/tmp/verifier-final.md` and save it with `Write-Evidence.ps1 -ProjectRoot "<root>" -Folder final -Name verifier.md -SourceFile "<that file>" -RemoveSource`. For every automated check or phase criterion it does not confirm, tell the user, and record the check as `failed` (with what is wrong and the recovery) or `not-verified` (with the reason).
-7. **Manual checklist.** Give the user the path of `evidence/final/manual-checklist.md` and, in one message, each manual check: id, title, why it applies, and its steps. Ask them to do the checks on the local copy and to answer each one with verified, failed, or not verified, and what they saw. Stop and wait. They may answer over several turns.
+7. **Manual checklist.** Give the user the path of `evidence/final/manual-checklist.md` and, in one message, each manual check: id, title, why it applies, and its steps. Ask them to do the checks on the local copy and to answer each one with verified, failed, or not verified, and what they saw. If `state.ps1 get -Field project` has no `guideLocation` (or it is `undecided`), add in the same message the question where to write the upgrade guide, as step 1 of the "Upgrade guide" section of the `umbraco-upgrade:reporting` skill says, and record the answer as it says. Stop and wait. They may answer over several turns.
 8. **Record each answer** as it comes:
    - verified: `Write-Evidence.ps1 -ProjectRoot "<root>" -Folder final -Name <check id>-user.md -Text "<what the user checked and said>"`, then `state.ps1 verify-check -ProjectRoot "<root>" -CheckId <id> -Result verified -Evidence "evidence/final/<check id>-user.md" -Note "<the user's words>"`
    - failed: `state.ps1 verify-check -ProjectRoot "<root>" -CheckId <id> -Result failed -Note "<what failed>" -Recovery "<how to recover: the follow-up phase, and what it must fix>"`
    - not verified: `state.ps1 verify-check -ProjectRoot "<root>" -CheckId <id> -Result not-verified -Note "<the reason, in the user's words>"`
 9. **Failures.** If a check failed, tell the user each failure with its recovery and the choices: fix it in a follow-up phase (section 4); leave it not verified (record `-Result not-verified` with the user's words; the failure stays in the history and in the report); or stop here. Gate 5 never passes while a check is failed or open.
-10. **Report.** Load the `umbraco-upgrade:reporting` skill and follow it.
-11. **Pass.** `state.ps1 gate -ProjectRoot "<root>" -Gate final -Status passed -Evidence report.md`. If it refuses, say why and stop. When it passes, remove the session marker if one was written (`state.ps1 session-marker ... -Remove`), and tell the user: where `report.md` is, how many checks were verified automatically, verified manually, and not verified (and why), the manual follow-ups (the deployment and the production configuration are theirs), and `rollback.md`.
+10. **Report.** Load the `umbraco-upgrade:reporting` skill and follow its "Report" section.
+11. **Pass.** `state.ps1 gate -ProjectRoot "<root>" -Gate final -Status passed -Evidence report.md`. If it refuses, say why and stop. When it passes, remove the session marker if one was written (`state.ps1 session-marker ... -Remove`).
+12. **Guide.** Follow the "Upgrade guide" section of the `umbraco-upgrade:reporting` skill. It runs after the pass, so the guide shows the verified result. If the location is still not decided, ask as that section says and wait. If `New-Guide.ps1` fails, show its error: gate 5 stays passed, and the user can run `/umbraco-upgrade:guide` later.
+13. **Tell the user**: where `report.md` is, how many checks were verified automatically, verified manually, and not verified (and why), the manual follow-ups (the deployment and the production configuration are theirs), `rollback.md`, and where the upgrade guide is (with its `missingEvidence`, if any).
 
 ## 4. Follow-up phase after a failed check
 

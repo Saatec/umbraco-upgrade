@@ -50,6 +50,7 @@ body:
         - resume
         - verify
         - report
+        - guide
         - feedback
         - update-knowledge
         - Not during a command

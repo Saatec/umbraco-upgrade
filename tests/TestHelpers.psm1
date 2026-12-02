@@ -155,6 +155,19 @@ function New-ApprovedUpgradeProject {
     return $dir
 }
 
+function Write-TestPhaseSummary {
+    # The phase summary New-Checkpoint.ps1 requires (template skills/upgrade-planning/templates/phase-summary.md).
+    # Without -Text, a minimal summary with empty tables.
+    param([Parameter(Mandatory)][string]$ProjectRoot, [Parameter(Mandatory)][string]$PhaseId, [string]$Text = '')
+    if (-not $Text) {
+        $Text = "# $PhaseId summary`n`n## Changes`n`n| File | Before | After | Decision |`n|---|---|---|---|`n`n## Settings used`n`n| Setting | Value | Stage | Why |`n|---|---|---|---|`n`n## Commands run`n`n| Command | Stage | Result | What to expect |`n|---|---|---|---|`n`n## Follow-ups`n`nNone.`n"
+    }
+    $path = Join-Path $ProjectRoot ".umbraco-upgrade/evidence/$PhaseId/$($PhaseId.ToLowerInvariant())-summary.md"
+    [void][System.IO.Directory]::CreateDirectory((Split-Path $path -Parent))
+    [System.IO.File]::WriteAllText($path, $Text, (New-Object System.Text.UTF8Encoding($false)))
+    return $path
+}
+
 function New-UpgradeProject {
     # Synthetic upgrade project: a gen.* copy in a git repo with initialized state.
     param([string]$Baseline = 'gen.v13', [ValidateSet('upgrade', 'plan')][string]$Mode = 'upgrade', [string]$Target = '17')

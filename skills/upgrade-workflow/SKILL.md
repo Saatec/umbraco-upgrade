@@ -44,7 +44,7 @@ Details, entry and exit criteria: [references/gates.md](references/gates.md).
 - **Upgrade mode, user asks for changes:** edit the plan files, run `state.ps1 request-plan-approval` again (the plan hash changes), and ask again.
 - **Upgrade mode, user rejects:** record `-Decision rejected` and stop.
 - **Plan mode:** report where the plan is and stop. Approval and execution happen through `/umbraco-upgrade:start <target>` in the same project: it reuses this plan, runs gate 3, and asks for approval.
-- **After the last phase:** run gate 5. Load `umbraco-upgrade:verification` and follow it: automated checks, the independent verifier, the manual checklist with the user, then the report (`umbraco-upgrade:reporting`). Gate 5 passes only when no check is open or failed.
+- **After the last phase:** run gate 5. Load `umbraco-upgrade:verification` and follow it: automated checks, the independent verifier, the manual checklist with the user, then the report and, after the pass, the upgrade guide (`umbraco-upgrade:reporting`). Gate 5 passes only when no check is open or failed.
 
 ## First run
 

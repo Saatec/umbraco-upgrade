@@ -19,6 +19,7 @@ BeforeAll {
         if ($Work) { & $Work $Dir }
         $ev = Write-RedactedEvidence -ProjectRoot $Dir -Folder $Phase -Name "$Criterion.md" -Content "Evidence for $Criterion."
         [void](Set-AcceptanceCriterion -ProjectRoot $Dir -PhaseId $Phase -CriterionId $Criterion -Status met -Evidence @($ev.path))
+        [void](Write-TestPhaseSummary -ProjectRoot $Dir -PhaseId $Phase)
         $cp = Invoke-PluginScript -Script 'scripts/New-Checkpoint.ps1' -Arguments @('-ProjectRoot', $Dir, '-PhaseId', $Phase)
         if ($cp.ExitCode -ne 0) { throw "checkpoint $Phase failed: $($cp.StdOut)" }
         [void](Set-PhaseStatus -ProjectRoot $Dir -PhaseId $Phase -Status done)
@@ -83,15 +84,15 @@ Describe 'Gate 5 state rules' -Tag 'fixture-based' {
         { Set-UpgradeGate -ProjectRoot $script:d -Gate final -Status in-progress } | Should -Throw '*every phase is done or deferred*'
     }
 
-    It 'records the checklist only while gate 5 is in progress, and raises a 1.0.0 state to 1.1.0' {
+    It 'records the checklist only while gate 5 is in progress, and raises a 1.0.0 state to the current version' {
         $script:d = New-CompletedUpgrade
         { Set-VerificationChecks -ProjectRoot $script:d -Checks (New-VerificationPlan -ProjectRoot $script:d) } | Should -Throw '*Start it first*'
         $p = Join-Path $script:d '.umbraco-upgrade/state.json'
-        [System.IO.File]::WriteAllText($p, ([System.IO.File]::ReadAllText($p) -replace '"schemaVersion":\s*"1\.1\.0"', '"schemaVersion": "1.0.0"'))
+        [System.IO.File]::WriteAllText($p, ([System.IO.File]::ReadAllText($p) -replace '"schemaVersion":\s*"1\.\d+\.\d+"', '"schemaVersion": "1.0.0"'))
         (Read-UpgradeState $script:d).schemaVersion | Should -Be '1.0.0'
         [void](Set-UpgradeGate -ProjectRoot $script:d -Gate final -Status in-progress)
         $s = Set-VerificationChecks -ProjectRoot $script:d -Checks (New-VerificationPlan -ProjectRoot $script:d)
-        $s.schemaVersion | Should -Be '1.1.0'
+        $s.schemaVersion | Should -Be '1.2.0'
         @($s.history | Where-Object { $_.event -eq 'schema-migrated' }).Count | Should -Be 1
         (Test-UpgradeState -State (Read-UpgradeState $script:d)).Count | Should -Be 0
     }

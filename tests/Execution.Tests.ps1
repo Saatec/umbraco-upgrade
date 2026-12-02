@@ -293,6 +293,7 @@ Describe 'New-Checkpoint.ps1' -Tag 'fixture-based' {
         function Complete-Criteria([string]$Dir, [string]$Phase = 'P1') {
             $w = Invoke-PluginScript -Script 'scripts/Write-Evidence.ps1' -Arguments @('-ProjectRoot', $Dir, '-Folder', $Phase, '-Name', 'ok.md', '-Text', 'checked')
             foreach ($c in @((Get-Phase $Dir $Phase)['acceptanceCriteria'])) { [void](Set-AcceptanceCriterion -ProjectRoot $Dir -PhaseId $Phase -CriterionId $c['id'] -Status met -Evidence @($w.Json.path)) }
+            [void](Write-TestPhaseSummary -ProjectRoot $Dir -PhaseId $Phase)
         }
     }
 

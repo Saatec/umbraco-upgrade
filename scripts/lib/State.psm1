@@ -8,7 +8,7 @@ Import-Module (Join-Path $PSScriptRoot 'Git.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'JsonSchema.psm1') -DisableNameChecking
 
 $script:PluginRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$script:SchemaVersion = '1.1.0'
+$script:SchemaVersion = '1.2.0'
 $script:GateOrder = @('discovery', 'versionPath', 'safety', 'planApproval', 'final')
 $script:SchemaCache = $null
 
@@ -45,6 +45,7 @@ function Test-UpgradeState {
         }
     }
     if ($State.Contains('verification') -and [string]$State['schemaVersion'] -match '^1\.0\.') { [void]$errors.Add('$.verification: needs schema version 1.1.0 or later') }
+    if ($State.Contains('project') -and $State['project'] -is [System.Collections.IDictionary] -and $State['project'].Contains('guideLocation') -and [string]$State['schemaVersion'] -match '^1\.[01]\.') { [void]$errors.Add('$.project.guideLocation: needs schema version 1.2.0 or later') }
     $text = ConvertTo-JsonText -InputObject $State -Compress
     if ((Protect-Text $text) -ne $text) { [void]$errors.Add('$: state contains a value that looks like a secret') }
     return ,($errors.ToArray())
@@ -387,6 +388,11 @@ function Update-StateSection {
             $state[$Section][$k] = $plain[$k]
         }
     }
+    if ($Section -eq 'project' -and $plain.Contains('guideLocation') -and [version]([string]$state['schemaVersion']) -lt [version]'1.2.0') {
+        $from = [string]$state['schemaVersion']
+        $state['schemaVersion'] = $script:SchemaVersion
+        Add-HistoryEntry -State $state -Event 'schema-migrated' -Detail "$from -> $script:SchemaVersion (guide location)"
+    }
     return (Save-UpgradeState -ProjectRoot $ProjectRoot -State $state -Event 'set' -Detail ("$Section " + (($plain.Keys | Sort-Object) -join ',')))
 }
 
@@ -620,8 +626,8 @@ function Set-VerificationResult {
 }
 
 function Update-StateSchemaVersion {
-    # Upgrades older 1.x minors in place. 1.0.0 to 1.1.0 adds the optional verification section, so only the
-    # version changes.
+    # Upgrades older 1.x minors in place. 1.1.0 adds the optional verification section and 1.2.0 the optional
+    # project.guideLocation, so only the version changes.
     param([Parameter(Mandatory)][string]$ProjectRoot)
     $state = Read-UpgradeState $ProjectRoot
     $from = [string]$state['schemaVersion']
@@ -633,7 +639,18 @@ function Update-StateSchemaVersion {
     return [ordered]@{ from = $from; to = $script:SchemaVersion; changed = $true }
 }
 
+function Get-GuideRelativePath {
+    # Where New-Guide.ps1 writes the upgrade guide, relative to the project root: UPGRADE-GUIDE.md in the project root
+    # or guide.md in the state folder. $null while the user has not chosen.
+    param([Parameter(Mandatory)]$State)
+    $loc = $null
+    if ($State['project'].Contains('guideLocation')) { $loc = [string]$State['project']['guideLocation'] }
+    if ($loc -eq 'project-root') { return 'UPGRADE-GUIDE.md' }
+    if ($loc -eq 'state-folder') { return '.umbraco-upgrade/guide.md' }
+    return $null
+}
+
 function Get-GateOrder { return $script:GateOrder }
 function Get-StateSchemaVersion { return $script:SchemaVersion }
 
-Export-ModuleMember -Function Get-StateDir, Get-StatePath, Test-StateExists, Get-PluginVersion, Get-StateSchema, Test-UpgradeState, Read-UpgradeState, Save-UpgradeState, New-UpgradeState, Set-UpgradeGate, Set-GateFields, Request-PlanApproval, Add-Approval, Test-ApprovalAvailable, Test-PlanHash, Test-PlanTargetMatch, Convert-PlanToUpgrade, Update-StateSection, Add-Decision, Add-Unresolved, Set-UpgradePhases, Set-PhaseStatus, Set-PhaseCheckpoint, Set-AcceptanceCriterion, Add-PhaseFailure, Set-UnresolvedStatus, Set-VerificationChecks, Set-VerificationResult, Update-StateSchemaVersion, Get-PlanPath, Get-GateOrder, Get-StateSchemaVersion
+Export-ModuleMember -Function Get-StateDir, Get-StatePath, Test-StateExists, Get-PluginVersion, Get-StateSchema, Test-UpgradeState, Read-UpgradeState, Save-UpgradeState, New-UpgradeState, Set-UpgradeGate, Set-GateFields, Request-PlanApproval, Add-Approval, Test-ApprovalAvailable, Test-PlanHash, Test-PlanTargetMatch, Convert-PlanToUpgrade, Update-StateSection, Add-Decision, Add-Unresolved, Set-UpgradePhases, Set-PhaseStatus, Set-PhaseCheckpoint, Set-AcceptanceCriterion, Add-PhaseFailure, Set-UnresolvedStatus, Set-VerificationChecks, Set-VerificationResult, Update-StateSchemaVersion, Get-PlanPath, Get-GuideRelativePath, Get-GateOrder, Get-StateSchemaVersion

@@ -33,4 +33,4 @@ Usage: `/umbraco-upgrade:report [project-path]`, for example `/umbraco-upgrade:r
 
 ## 2. Write the report
 
-Load the `umbraco-upgrade:reporting` skill with the Skill tool and follow it with the project root from step 1. It changes nothing but `.umbraco-upgrade/report.md`.
+Load the `umbraco-upgrade:reporting` skill with the Skill tool and follow its "Report" section with the project root from step 1. It changes nothing but `.umbraco-upgrade/report.md`.

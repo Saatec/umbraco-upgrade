@@ -4,7 +4,9 @@
 
 .DESCRIPTION
   Refuses unless the plan is approved and unchanged, gate 3 passed, the project is on the upgrade branch, the
-  phase is in progress, and every acceptance criterion of the phase is met or waived. Before committing it scans
+  phase is in progress, every acceptance criterion of the phase is met or waived, and the phase summary
+  evidence/<phase>/<phase in lower case>-summary.md exists with the four sections of
+  skills/upgrade-planning/templates/phase-summary.md (New-Guide.ps1 reads them). Before committing it scans
   the working tree changes (without staging anything):
     - a deleted project file needs a recorded, unused 'remove-custom-feature' approval whose scope names the file
       or a folder that contains it (paths separated by ';'); the approvals used are consumed
@@ -13,7 +15,7 @@
     - commented-out code, files excluded from compilation (<Compile Remove>), and files that lost most of their
       lines are reported as warnings to review
   Then it stages the project (build output folders bin/ and obj/ excluded; .umbraco-upgrade/ only when the folder
-  policy is 'commit'), commits (an empty commit when nothing changed), and records the commit for the phase.
+  policy is 'commit'; UPGRADE-GUIDE.md never, when New-Guide.ps1 writes it to the project root), commits (an empty commit when nothing changed), and records the commit for the phase.
   Writes evidence/<phase>/checkpoint.json. Prints JSON.
 #>
 [CmdletBinding()]
@@ -30,10 +32,13 @@ Import-Module (Join-Path $PSScriptRoot 'lib/Redaction.psm1') -DisableNameCheckin
 Import-Module (Join-Path $PSScriptRoot 'lib/Git.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'lib/State.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'lib/Execution.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'lib/PhaseSummary.psm1') -DisableNameChecking
+
+$script:GuideFile = $null
 
 function Test-IgnoredPath {
     param([string]$Path)
-    return ($Path -match '(?i)(^|/)\.umbraco-upgrade/' -or $Path -match '(?i)(^|/)(bin|obj)/')
+    return ($Path -match '(?i)(^|/)\.umbraco-upgrade/' -or $Path -match '(?i)(^|/)(bin|obj)/' -or ($script:GuideFile -and $Path -ieq $script:GuideFile))
 }
 
 function Invoke-Git { param([string]$Root, [string[]]$Arguments) $r = Invoke-GitCommand -Root $Root -Arguments $Arguments -TimeoutSeconds 300; if ($r.exitCode -ne 0) { throw ("git $($Arguments[0]) failed: " + (Protect-Text ([string]$r.stderr))) }; return $r }
@@ -45,6 +50,13 @@ try {
     $phase = @($state['phases']) | Where-Object { $_['id'] -eq $PhaseId } | Select-Object -First 1
     $open = @(@($phase['acceptanceCriteria']) | Where-Object { $_['status'] -notin @('met', 'waived') } | ForEach-Object { $_['id'] })
     if ($open.Count -gt 0) { throw "Phase $PhaseId has acceptance criteria that are not met or waived: $($open -join ', ')." }
+    $summary = Read-PhaseSummary -StateDir (Get-StateDir $root) -PhaseId $PhaseId
+    $summaryName = Split-Path $summary.path -Leaf
+    if (-not $summary.exists) { throw "Phase $PhaseId has no summary. Write .umbraco-upgrade/tmp/$summaryName from skills/upgrade-planning/templates/phase-summary.md, save it with Write-Evidence.ps1 -Folder $PhaseId -Name $summaryName -SourceFile <that file> -RemoveSource, then run the checkpoint again." }
+    if (@($summary.errors).Count -gt 0) { throw "The summary $($summary.path) does not follow skills/upgrade-planning/templates/phase-summary.md: $(@($summary.errors) -join '; '). Write it again with Write-Evidence.ps1, then run the checkpoint again." }
+    # The upgrade guide in the project root is regenerated output: never part of a checkpoint.
+    $g = Get-GuideRelativePath $state
+    if ($g -and $g -notmatch '^\.umbraco-upgrade/') { $script:GuideFile = $g }
     # 1. What changed (paths relative to the project root).
     $status = Invoke-Git $root @('status', '--porcelain=v1', '--untracked-files=all', '--', '.')
     $prefix = (Invoke-Git $root @('rev-parse', '--show-prefix')).stdout
@@ -108,7 +120,9 @@ try {
     # 4. Stage and commit. Exclude pathspecs fail on ignored folders, so stage everything, then unstage what stays out.
     [void](Invoke-Git $root @('add', '-A', '--', '.'))
     $stateOut = $(if ($state['project']['stateFolderPolicy'] -eq 'commit') { '.umbraco-upgrade/tmp' } else { '.umbraco-upgrade' })
-    [void](Invoke-Git $root @('reset', '-q', '--', ':(glob,icase)**/bin/**', ':(glob,icase)**/obj/**', $stateOut))
+    $unstage = @(':(glob,icase)**/bin/**', ':(glob,icase)**/obj/**', $stateOut)
+    if ($script:GuideFile) { $unstage += $script:GuideFile }
+    [void](Invoke-Git $root (@('reset', '-q', '--') + $unstage))
     $title = [string]$phase['title']
     $msg = "umbraco-upgrade checkpoint ${PhaseId}: $title"
     if ($Message) { $msg += "`n`n$Message" }

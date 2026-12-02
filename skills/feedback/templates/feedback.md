@@ -43,7 +43,7 @@ Open https://github.com/Saatec/umbraco-upgrade/issues/new/choose, pick the form 
 
 - **Plugin version:** <version>
 - **Umbraco versions:** <source> to <target>
-- **Command:** <start | plan | resume | verify | report | update-knowledge | feedback | Not during a command>
+- **Command:** <start | plan | resume | verify | report | guide | update-knowledge | feedback | Not during a command>
 - **Gate or phase:** <for example gate 4, or P3>
 - **What happened:** <in general terms>
 - **What you expected:** <expected behavior>
